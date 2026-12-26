@@ -152,6 +152,9 @@ public:
 		// whereas the type can be extended with an optional subtype, e.g. "structuredbuffer:int".
 		bool preserve_structured_buffers = false;
 
+		// Keep linkable stage I/O even when excluded from the enabled interface.
+		bool preserve_linkable_stage_io = true;
+
 		// Use UserSemantic decoration info (if specified), otherwise use default mechanism (such as add_vertex_attribute_remap or TEXCOORD#).
 		bool user_semantic = false;
 

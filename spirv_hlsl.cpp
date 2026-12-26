@@ -1856,7 +1856,7 @@ void CompilerHLSL::emit_resources()
 
 			if (var.storage != StorageClassFunction && !var.remapped_variable && type.pointer &&
 			   (var.storage == StorageClassInput || var.storage == StorageClassOutput) && !is_builtin_variable(var) &&
-			   interface_variable_exists_in_entry_point(var.self) && !is_hidden)
+			   interface_variable_exists_in_entry_point(var.self) && (!is_hidden || !hlsl_options.preserve_linkable_stage_io))
 			{
 				// Builtin variables are handled separately.
 				emit_interface_block_globally(var);
@@ -1925,6 +1925,21 @@ void CompilerHLSL::emit_resources()
 	});
 
 	const auto variable_compare = [&](const IOVariable &a, const IOVariable &b) -> bool {
+		if (hlsl_options.user_semantic)
+		{
+			const bool a_user = has_decoration(a.var->self, DecorationUserSemantic);
+			const bool b_user = has_decoration(b.var->self, DecorationUserSemantic);
+			if (a_user && b_user)
+			{
+				const auto &a_semantic = get_decoration_string(a.var->self, DecorationUserSemantic);
+				const auto &b_semantic = get_decoration_string(b.var->self, DecorationUserSemantic);
+				if (a_semantic != b_semantic)
+					return a_semantic < b_semantic;
+			}
+			else if (a_user != b_user)
+				return a_user;
+		}
+
 		// Sort input and output variables based on, from more robust to less robust:
 		// - Location
 		// - Variable has a location
@@ -4370,7 +4385,7 @@ void CompilerHLSL::emit_hlsl_entry_point()
 
 			if (!var.remapped_variable && type.pointer &&
 			    !is_builtin_variable(var) &&
-			    interface_variable_exists_in_entry_point(var.self))
+			    interface_variable_exists_in_entry_point(var.self) && !is_hidden_io_variable(var))
 			{
 				if (block)
 				{
@@ -8018,6 +8033,8 @@ bool CompilerHLSL::is_hlsl_force_storage_buffer_as_uav(ID id) const
 
 bool CompilerHLSL::is_hidden_io_variable(const SPIRVariable &var) const
 {
+	if (!hlsl_options.preserve_linkable_stage_io)
+		return is_hidden_variable(var);
 	if (!is_hidden_variable(var))
 		return false;
 
